@@ -1,0 +1,15 @@
+{
+  "model": "SignCNN1D",
+  "best_epoch": 35,
+  "epochs_run": 50,
+  "train_acc": 0.9402,
+  "val_acc": 0.7853,
+  "test_acc": 0.6235,
+  "train_loss": 0.8296,
+  "val_loss": 1.2763,
+  "test_loss": 1.6711,
+  "train_clips": 5433,
+  "val_clips": 1174,
+  "test_clips": 1012,
+  "elapsed_sec": 74.15
+}

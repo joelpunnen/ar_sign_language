@@ -1,0 +1,42 @@
+{
+  "SignGRU": [
+    {
+      "pair": "bad <-> thankyou",
+      "total_errors": 15,
+      "bad_as_thankyou": 12,
+      "thankyou_as_bad": 3
+    },
+    {
+      "pair": "go <-> yes",
+      "total_errors": 14,
+      "go_as_yes": 11,
+      "yes_as_go": 3
+    },
+    {
+      "pair": "hungry <-> like",
+      "total_errors": 13,
+      "hungry_as_like": 7,
+      "like_as_hungry": 6
+    }
+  ],
+  "SignCNN1D": [
+    {
+      "pair": "go <-> no",
+      "total_errors": 22,
+      "go_as_no": 22,
+      "no_as_go": 0
+    },
+    {
+      "pair": "hungry <-> like",
+      "total_errors": 17,
+      "hungry_as_like": 11,
+      "like_as_hungry": 6
+    },
+    {
+      "pair": "bad <-> thankyou",
+      "total_errors": 14,
+      "bad_as_thankyou": 13,
+      "thankyou_as_bad": 1
+    }
+  ]
+}

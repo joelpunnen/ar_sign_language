@@ -1,6 +1,7 @@
 """Phase 2: Train the baseline SignGRU model with participant-level splitting."""
 from __future__ import annotations
 
+import argparse
 import json
 import time
 from pathlib import Path
@@ -13,7 +14,7 @@ import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, Dataset
 
-from model import SignGRU
+from model import build_model
 
 
 def set_seed(seed: int = 42) -> None:
@@ -140,6 +141,16 @@ def save_training_curves(history: dict, out_path: Path) -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Train ASL sign classifier.")
+    parser.add_argument("--model", choices=["gru", "cnn"], default="gru")
+    args = parser.parse_args()
+
+    model_key = args.model
+    canonical_name = "SignGRU" if model_key == "gru" else "SignCNN1D"
+    ckpt_path = Path("models") / ("best_model.pt" if model_key == "gru" else "best_cnn_model.pt")
+    curves_path = Path("results") / f"{model_key}_training_curves.png"
+    metrics_path = Path("results") / f"{model_key}_metrics.json"
+
     set_seed(42)
     t0 = time.time()
 
@@ -155,9 +166,14 @@ def main() -> None:
     with open(proc_dir / "labels.json") as f:
         labels = json.load(f)
 
-    split = make_participant_split(participants, seed=42)
-    with open(res_dir / "split.json", "w") as f:
-        json.dump(split, f, indent=2)
+    split_file = res_dir / "split.json"
+    if split_file.exists():
+        with open(split_file) as f:
+            split = json.load(f)
+    else:
+        split = make_participant_split(participants, seed=42)
+        with open(split_file, "w") as f:
+            json.dump(split, f, indent=2)
 
     train_mask = np.isin(participants, split["train"])
     val_mask = np.isin(participants, split["val"])
@@ -176,15 +192,9 @@ def main() -> None:
     test_loader = DataLoader(test_ds, batch_size=64, shuffle=False)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"Training SignGRU on device: {device}")
+    print(f"Training {canonical_name} on device: {device}")
 
-    model = SignGRU(
-        input_dim=X.shape[2],
-        hidden_dim=128,
-        num_layers=2,
-        num_classes=len(labels),
-        dropout=0.3,
-    ).to(device)
+    model = build_model(canonical_name, input_dim=X.shape[2], num_classes=len(labels)).to(device)
 
     criterion = nn.CrossEntropyLoss(label_smoothing=0.1)
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-4)
@@ -233,17 +243,14 @@ def main() -> None:
             no_improve = 0
             torch.save(
                 {
-                    "model_name": "SignGRU",
+                    "model_name": canonical_name,
                     "model_state_dict": model.state_dict(),
                     "labels": labels,
                     "input_dim": int(X.shape[2]),
-                    "hidden_dim": 128,
-                    "num_layers": 2,
-                    "dropout": 0.3,
                     "best_epoch": best_epoch,
                     "val_acc": float(best_val_acc),
                 },
-                models_dir / "best_model.pt",
+                ckpt_path,
             )
         else:
             no_improve += 1
@@ -260,7 +267,7 @@ def main() -> None:
             break
 
     # Load best model for final evaluation
-    ckpt = torch.load(models_dir / "best_model.pt", map_location=device, weights_only=True)
+    ckpt = torch.load(ckpt_path, map_location=device, weights_only=True)
     model.load_state_dict(ckpt["model_state_dict"])
 
     eval_train_loader = DataLoader(
@@ -272,10 +279,10 @@ def main() -> None:
     final_val_loss, final_val_acc = evaluate_loader(model, val_loader, criterion, device)
     final_test_loss, final_test_acc = evaluate_loader(model, test_loader, criterion, device)
 
-    save_training_curves(history, res_dir / "gru_training_curves.png")
+    save_training_curves(history, curves_path)
 
     metrics = {
-        "model": "SignGRU",
+        "model": canonical_name,
         "best_epoch": best_epoch,
         "epochs_run": len(history["train_loss"]),
         "train_acc": round(final_train_acc, 4),
@@ -289,11 +296,11 @@ def main() -> None:
         "test_clips": int(test_mask.sum()),
         "elapsed_sec": round(time.time() - t0, 2),
     }
-    with open(res_dir / "gru_metrics.json", "w") as f:
+    with open(metrics_path, "w") as f:
         json.dump(metrics, f, indent=2)
 
     print(
-        f"\nBest SignGRU (epoch {best_epoch}) -> "
+        f"\nBest {canonical_name} (epoch {best_epoch}) -> "
         f"Train Acc: {final_train_acc:.4f} | "
         f"Val Acc: {final_val_acc:.4f} | "
         f"Test Acc (unseen signers): {final_test_acc:.4f}"
