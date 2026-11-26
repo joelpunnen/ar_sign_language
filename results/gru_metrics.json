@@ -1,0 +1,15 @@
+{
+  "model": "SignGRU",
+  "best_epoch": 58,
+  "epochs_run": 73,
+  "train_acc": 0.9978,
+  "val_acc": 0.7802,
+  "test_acc": 0.6601,
+  "train_loss": 0.62,
+  "val_loss": 1.2888,
+  "test_loss": 1.6331,
+  "train_clips": 5433,
+  "val_clips": 1174,
+  "test_clips": 1012,
+  "elapsed_sec": 160.0
+}
