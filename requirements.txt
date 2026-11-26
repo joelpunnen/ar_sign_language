@@ -8,3 +8,4 @@ matplotlib
 kaggle
 six
 torch
+pyttsx3
