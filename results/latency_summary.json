@@ -1,0 +1,12 @@
+{
+  "num_predictions": 99,
+  "accepted_rate": 0.3939,
+  "preprocess_ms_mean": 1.581,
+  "preprocess_ms_p95": 1.971,
+  "inference_ms_mean": 10.26,
+  "inference_ms_p95": 3.453,
+  "total_pred_ms_mean": 11.842,
+  "total_pred_ms_p95": 5.194,
+  "fps_mean": 22.47,
+  "fps_p95": 24.31
+}

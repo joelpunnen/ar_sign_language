@@ -96,9 +96,10 @@ def draw_rounded_box(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Real-time AR ASL Sign Language Translator")
     parser.add_argument("--checkpoint", default="models/best_model.pt", help="Path to model checkpoint")
-    parser.add_argument("--threshold", type=float, default=0.60, help="Confidence threshold")
-    parser.add_argument("--smooth-window", type=int, default=5, help="Majority vote window size")
+    parser.add_argument("--threshold", type=float, default=0.55, help="Confidence threshold")
+    parser.add_argument("--smooth-window", type=int, default=3, help="Majority vote window size")
     parser.add_argument("--timeout", type=float, default=2.0, help="Max capture duration per sign (sec)")
+    parser.add_argument("--min-frames", type=int, default=10, help="Minimum frames per sign segment")
     parser.add_argument("--camera", type=int, default=0, help="Webcam index")
     parser.add_argument("--tts", action="store_true", help="Enable optional pyttsx3 text-to-speech")
     parser.add_argument("--test-seconds", type=float, default=0.0, help="Auto-exit after N seconds (0=interactive)")
@@ -113,6 +114,9 @@ def main() -> None:
     model = build_model(model_name, input_dim=input_dim, num_classes=len(labels)).to(device)
     model.load_state_dict(ckpt["model_state_dict"])
     model.eval()
+    # Warmup pass to avoid cold-start CUDA latency spike on the first sign
+    with torch.no_grad():
+        _ = model(torch.zeros((1, SEQ_LEN, input_dim), device=device))
     print(f"Loaded {model_name} from {args.checkpoint} on {device} ({len(labels)} classes)")
 
     tts_engine = None
@@ -201,13 +205,13 @@ def main() -> None:
                 dropped = drop_count >= 5
                 max_len = len(capture_buffer) >= 64
 
-                if (dropped or timed_out or max_len) and len(capture_buffer) >= 6:
+                if (dropped or timed_out or max_len) and len(capture_buffer) >= args.min_frames:
                     seg_frames = np.stack(capture_buffer, axis=0)
                     run_inference = True
                     state = "IDLE"
                     capture_buffer = []
                     drop_count = 0
-                elif dropped and len(capture_buffer) < 6:
+                elif dropped and len(capture_buffer) < args.min_frames:
                     state = "IDLE"
                     capture_buffer = []
                     drop_count = 0
